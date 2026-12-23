@@ -1,4 +1,4 @@
-name: Build and push Docker images
+name: Docker Build and Deploy
 
 on:
   push:
@@ -16,15 +16,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: backend
+          - service: backend
             context: ./backend
-          - name: frontend
+            image: film-react-nest-backend
+            build_args: ""
+          - service: frontend
             context: ./frontend
-          - name: nginx
+            image: film-react-nest-frontend
+            build_args: |
+              VITE_API_URL=/api/afisha
+              VITE_CDN_URL=/content/afisha
+          - service: nginx
             context: ./nginx
+            image: film-react-nest-nginx
+            build_args: ""
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
@@ -37,13 +45,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push ${{ matrix.name }}
+      - name: Build and push ${{ matrix.service }}
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}-${{ matrix.name }}:latest
-            ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ github.sha }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          echo "$SSH_KEY" > deploy_key
+          chmod 600 deploy_key
+          ssh -i deploy_key -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" \
+            'cd ~/film && docker compose pull && docker compose up -d --force-recreate backend frontend_build frontend && docker image prune -f'
