@@ -67,8 +67,19 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
-          echo "$SSH_KEY" > deploy_key
-          chmod 600 deploy_key
-          ssh -i deploy_key -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" \
+          KEY_FILE="$RUNNER_TEMP/deploy_key"
+          KNOWN_HOSTS="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$KEY_FILE" "$KNOWN_HOSTS"' EXIT
+
+          printf '%s\n' "$SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS"
+
+          ssh -i "$KEY_FILE" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$KNOWN_HOSTS" \
+            "$SSH_USER@$SSH_HOST" \
             'cd ~/film && docker compose -f docker-compose.yml -f docker-compose.prod.yml pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate backend frontend_build frontend && docker image prune -f'

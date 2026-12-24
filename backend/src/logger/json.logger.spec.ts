@@ -31,46 +31,80 @@ describe('JsonLogger', () => {
         optionalParams: [],
       });
     });
+
+    it('serializes Error instances', () => {
+      const error = new Error('boom');
+      const raw = logger.formatMessage('error', error);
+
+      expect(JSON.parse(raw)).toEqual({
+        level: 'error',
+        message: {
+          name: 'Error',
+          message: 'boom',
+          stack: expect.any(String),
+        },
+        optionalParams: [],
+      });
+    });
+
+    it('serializes undefined as null', () => {
+      const raw = logger.formatMessage('log', undefined, undefined);
+
+      expect(JSON.parse(raw)).toEqual({
+        level: 'log',
+        message: null,
+        optionalParams: [null],
+      });
+    });
+
+    it('serializes BigInt without throwing', () => {
+      const raw = logger.formatMessage('log', 'count', BigInt(10));
+
+      expect(JSON.parse(raw)).toEqual({
+        level: 'log',
+        message: 'count',
+        optionalParams: ['10'],
+      });
+    });
+
+    it('serializes circular references without throwing', () => {
+      const value: Record<string, unknown> = { name: 'loop' };
+      value.self = value;
+
+      const raw = logger.formatMessage('log', value);
+
+      expect(JSON.parse(raw)).toEqual({
+        level: 'log',
+        message: { name: 'loop', self: '[Circular]' },
+        optionalParams: [],
+      });
+    });
   });
 
   describe('console print', () => {
-    it('log in console.log', () => {
-      const spy = jest
-        .spyOn(console, 'log')
-        .mockImplementation(() => undefined);
+    it.each([
+      ['log', 'log', 'log'],
+      ['error', 'error', 'error'],
+      ['warn', 'warn', 'warn'],
+      ['debug', 'debug', 'debug'],
+      ['verbose', 'log', 'verbose'],
+      ['fatal', 'error', 'fatal'],
+    ] as const)(
+      '%s prints JSON to console.%s with level "%s"',
+      (method, consoleMethod, level) => {
+        const spy = jest
+          .spyOn(console, consoleMethod)
+          .mockImplementation(() => undefined);
 
-      logger.log('server start', 'NestApp');
+        logger[method]('message', 'context');
 
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(spy.mock.calls[0][0] as string)).toEqual({
-        level: 'log',
-        message: 'server start',
-        optionalParams: ['NestApp'],
-      });
-    });
-
-    it('error in console.error', () => {
-      const spy = jest
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
-
-      logger.error('error', 'stack', 'OrderService');
-
-      expect(JSON.parse(spy.mock.calls[0][0] as string)).toEqual({
-        level: 'error',
-        message: 'error',
-        optionalParams: ['stack', 'OrderService'],
-      });
-    });
-
-    it('warn in console.warn', () => {
-      const spy = jest
-        .spyOn(console, 'warn')
-        .mockImplementation(() => undefined);
-
-      logger.warn('warning');
-
-      expect(spy).toHaveBeenCalledTimes(1);
-    });
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(spy.mock.calls[0][0] as string)).toEqual({
+          level,
+          message: 'message',
+          optionalParams: ['context'],
+        });
+      },
+    );
   });
 });
