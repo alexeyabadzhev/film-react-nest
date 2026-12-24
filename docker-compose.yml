@@ -8,7 +8,7 @@ services:
     env_file: .env
     environment:
       DATABASE_DRIVER: postgres
-      DATABASE_URL: postgres://database:5432/${POSTGRES_DB}
+      DATABASE_URL: postgres://database:${POSTGRES_PORT:-5432}/${POSTGRES_DB}
       DATABASE_NAME: ${POSTGRES_DB}
       DATABASE_USERNAME: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -56,13 +56,20 @@ services:
   database:
     image: postgres:16-alpine
     env_file: .env
+    environment:
+      - PGPORT: ${POSTGRES_PORT:-5432}
+    command: ["postgres", "-p", "${POSTGRES_PORT:-5432}"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/test/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./backend/test/films.sql:/docker-entrypoint-initdb.d/02-films.sql:ro
       - ./backend/test/shedules.sql:/docker-entrypoint-initdb.d/03-schedules.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -p $${PGPORT}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10

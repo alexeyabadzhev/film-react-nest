@@ -1,4 +1,5 @@
 import { LoggerService, Injectable } from '@nestjs/common';
+import { safeStringify } from './logger.utils';
 
 @Injectable()
 export class TskvLogger implements LoggerService {
@@ -23,7 +24,21 @@ export class TskvLogger implements LoggerService {
       return '';
     }
 
-    return JSON.stringify(data) ?? String(data);
+    if (typeof data === 'bigint') {
+      return data.toString();
+    }
+
+    const serialized = safeStringify(data);
+
+    if (serialized !== undefined) {
+      return serialized;
+    }
+
+    try {
+      return String(data);
+    } catch {
+      return '[Unserializable]';
+    }
   }
 
   formatMessage(

@@ -19,7 +19,7 @@ function getOrmOptions(config: AppConfig): TypeOrmModuleOptions {
     username: username,
     password: password,
     entities: [__dirname + '/../**/*.entity{.ts,.js}'],
-    synchronize: true,
+    synchronize: false,
   };
 }
 @Global()

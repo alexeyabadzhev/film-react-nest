@@ -1,4 +1,5 @@
 import { Injectable, LoggerService } from '@nestjs/common';
+import { safeStringify } from './logger.utils';
 
 @Injectable()
 export class JsonLogger implements LoggerService {
@@ -11,7 +12,23 @@ export class JsonLogger implements LoggerService {
       };
     }
 
+    if (data === undefined) {
+      return null;
+    }
+
     return data;
+  }
+
+  private toStringSafe(value: unknown): string {
+    if (typeof value === 'string') {
+      return value;
+    }
+
+    try {
+      return value === undefined ? 'undefined' : String(value);
+    } catch {
+      return '[Unserializable]';
+    }
   }
 
   formatMessage(
@@ -19,10 +36,24 @@ export class JsonLogger implements LoggerService {
     message: unknown,
     ...optionalParams: unknown[]
   ): string {
-    return JSON.stringify({
+    const payload = {
       level,
       message: this.normalize(message),
       optionalParams: optionalParams.map((param) => this.normalize(param)),
+    };
+
+    const serialized = safeStringify(payload);
+
+    if (serialized !== undefined) {
+      return serialized;
+    }
+
+    return JSON.stringify({
+      level,
+      message: this.toStringSafe(payload.message),
+      optionalParams: payload.optionalParams.map((param) =>
+        this.toStringSafe(param),
+      ),
     });
   }
 
