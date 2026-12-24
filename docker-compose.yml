@@ -1,0 +1,86 @@
+name: film
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: ghcr.io/alexeyabadzhev/film-react-nest-backend:latest
+    env_file: .env
+    environment:
+      DATABASE_DRIVER: postgres
+      DATABASE_URL: postgres://database:5432/${POSTGRES_DB}
+      DATABASE_NAME: ${POSTGRES_DB}
+      DATABASE_USERNAME: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:3000/api/afisha/films > /dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend_build:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api/afisha
+        VITE_CDN_URL: /content/afisha
+    image: ghcr.io/alexeyabadzhev/film-react-nest-frontend:latest
+    volumes:
+      - frontend_dist:/export
+    restart: "no"
+
+  frontend:
+    build:
+      context: ./nginx
+    image: ghcr.io/alexeyabadzhev/film-react-nest-nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      frontend_build:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  database:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/test/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/test/films.sql:/docker-entrypoint-initdb.d/02-films.sql:ro
+      - ./backend/test/shedules.sql:/docker-entrypoint-initdb.d/03-schedules.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  frontend_dist:
+  pgdata:
+  pgadmin_data:

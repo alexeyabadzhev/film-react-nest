@@ -1,8 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { AppConfig, AppConfigModule, CONFIG } from '../app.config.provider';
-import { Film } from '../films/entities/film.entity';
-import { Schedule } from '../films/entities/schedule.entity';
 
 function getOrmOptions(config: AppConfig): TypeOrmModuleOptions {
   const { driver, url, username, password, databasename } = config.database;

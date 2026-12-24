@@ -71,4 +71,4 @@ jobs:
           echo "$SSH_KEY" > deploy_key
           chmod 600 deploy_key
           ssh -i deploy_key -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" \
-            'cd ~/film && docker compose pull && docker compose up -d --force-recreate backend frontend_build frontend && docker image prune -f'
+            'cd ~/film && docker compose -f docker-compose.yml -f docker-compose.prod.yml pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate backend frontend_build frontend && docker image prune -f'

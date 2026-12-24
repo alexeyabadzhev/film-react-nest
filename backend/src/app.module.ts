@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { DatabaseModule } from './database/database.module';
 import { FilmsModule } from './films/films.module';
 import { OrderModule } from './order/order.module';
+import { LoggerModule } from './logger/logger.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -19,6 +20,7 @@ import { OrderModule } from './order/order.module';
     DatabaseModule,
     FilmsModule,
     OrderModule,
+    LoggerModule,
   ],
   controllers: [],
 })
